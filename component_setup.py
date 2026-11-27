@@ -13,7 +13,7 @@ import zlib
 from provision_graphics import LEGACY_SHA256, provision_graphics
 from runtime_components import (
     COMPONENT_BOOK, COMPONENT_ENGINE, LICENSE, MANIFEST, PAYLOAD, check_destination,
-    component_dir, components_ready, install_lock, previous_directory, recover_install,
+    local_component_dir, components_ready, install_lock, previous_directory, recover_install,
     rename_component_directory, verify_install, verify_payload,
 )
 
@@ -60,7 +60,7 @@ def install_components(output=None, *, classic_exe=None, prepared=None, upstream
                        capture=None, title=None, variants=None, alternate_board=None,
                        super_archive=None, zig_archive=None, progress=None):
     """Install atomically from one verified local source. Return the installed directory."""
-    destination = Path(output).absolute() if output is not None else component_dir()
+    destination = Path(output).absolute() if output is not None else local_component_dir()
     if sum(bool(item) for item in (classic_exe, prepared, upstream_engine)) != 1:
         raise ValueError("Choose the private Classic EXE, a prepared component pack, or the upstream v1.0 engine.")
     if upstream_engine:

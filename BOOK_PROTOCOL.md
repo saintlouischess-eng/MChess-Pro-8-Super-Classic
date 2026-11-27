@@ -1,6 +1,6 @@
 # Classic book reader
 
-`classic-book-host.exe` is a standalone Windows x64 program. It opens a local book provider and accepts chess positions on standard input. Any local program can use the protocol. A client can also implement the protocol with its own book. The executable contains the command parser and Windows I/O. The user supplies the separately installed provider containing the book routines and data.
+`classic-book-host.exe` is a standalone Windows x64 program. It opens a local book provider and accepts chess positions on standard input. Any local program can use the protocol. A client can also implement the protocol with its own book. The Windows edition of Classic includes both this helper and its book provider. Developers can also run the helper independently with the path to a provider.
 
 ```powershell
 .\classic-book-host.exe "C:\path to local components\book_display.dll"

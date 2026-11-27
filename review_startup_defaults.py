@@ -2,13 +2,16 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from classic import Classic
-from runtime_components import component_dir
+from classic import Classic, main
+from engine_bridge import engine_file
+from runtime_components import COMPONENT_ENGINE, component_dir, local_component_dir
 
 
 class StartupDefaultsTests(unittest.TestCase):
@@ -70,6 +73,56 @@ class StartupDefaultsTests(unittest.TestCase):
         saved = json.loads(self.settings.read_text(encoding="utf-8"))
         self.assertIs(saved["splash"], True)
         self.assertEqual(saved["player"], "Legacy player")
+
+    def test_standalone_first_launch_reads_bundle_and_creates_only_player_data(self):
+        pack = self.local_app_data / "_MEI" / "components" / "1.0"
+        shutil.copytree(component_dir(), pack)
+        user_data = self.local_app_data / "new-user"
+        profile = user_data / "MChess Pro 8 Super Classic"
+        override = self.local_app_data / "nonexistent-old-install"
+        root = Mock()
+        root.winfo_screenwidth.return_value = 1280
+        root.winfo_screenheight.return_value = 960
+
+        def start(window):
+            app = Classic(window, bridge=Mock())
+            try:
+                self.assertEqual(app.folder, profile)
+                self.assertTrue(app.showing_splash)
+                self.assertEqual(len(app.book_moves()), 20)
+                self.assertEqual(engine_file(), pack / COMPONENT_ENGINE)
+                self.assertEqual(local_component_dir(), override)
+            finally:
+                app.close()
+
+        with (patch.dict(os.environ, {"LOCALAPPDATA": str(user_data), "MCHESS_CLASSIC_COMPONENTS": str(override)}),
+              patch.object(sys, "frozen", True, create=True),
+              patch.object(sys, "_MEIPASS", str(pack.parents[1]), create=True),
+              patch.object(sys, "argv", ["Classic.exe"]), patch("classic.tk.Tk", return_value=root),
+              patch("classic.tk.Canvas"), patch("classic.Classic", side_effect=start) as launch,
+              patch("component_setup.ensure_components") as wizard, patch("classic.messagebox.showerror") as error):
+            main()
+        wizard.assert_not_called()
+        error.assert_not_called()
+        launch.assert_called_once_with(root)
+        root.mainloop.assert_called_once()
+        self.assertTrue((profile / "settings.json").is_file())
+        self.assertFalse((profile / "components").exists())
+        self.assertFalse(override.exists())
+
+    def test_damaged_standalone_reports_error_without_falling_back_to_setup(self):
+        root = Mock()
+        with (patch.object(sys, "frozen", True, create=True),
+              patch.object(sys, "_MEIPASS", str(self.local_app_data), create=True),
+              patch.object(sys, "argv", ["Classic.exe"]), patch("classic.tk.Tk", return_value=root),
+              patch("classic.Classic") as launch, patch("component_setup.ensure_components") as wizard,
+              patch("classic.messagebox.showerror") as error):
+            main()
+        error.assert_called_once()
+        self.assertIn("fresh copy", error.call_args.args[1])
+        wizard.assert_not_called()
+        launch.assert_not_called()
+        root.destroy.assert_called_once()
 
 
 if __name__ == "__main__":

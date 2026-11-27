@@ -4,7 +4,7 @@ The Classic Windows interface, local setup program, generated four-square icon a
 
 The standalone Win64 book reader, its build script and its FEN/UCI text protocol use the Zero-Clause BSD license. Its executable uses Windows system APIs. Source and terms are in `native/book_host.c` and `native/BOOK_HOST_LICENSE.txt` in the source kit.
 
-## Locally provisioned MChess components
+## MChess components included in the Windows application
 
 The files `native/search.patch`, `native/classic_memory.zig` and `book_display.zig` belong to the separate native engine and book build. They are provided under the attached PolyForm Noncommercial 1.0.0 terms. The public Super port is pinned in `native-build.lock.json`. [Super release source](https://github.com/saintlouischess-eng/MChess-Pro-8-Super/tree/cecf94b3080caeb0a53d7537f19de2578511b7de) · [Full upstream terms](Super-PolyForm.txt)
 
@@ -12,7 +12,7 @@ Required Notice: Copyright (c) 2026 Steve Maughan (this rewrite).
 
 Required Notice: MChess Professional 8, on which this rewrite is based, is copyright (c) 1998 Marty Hirsch.
 
-Marty Hirsch and the original MChess team created MChess Professional 8. The original DOS materials, evaluation data and tablebases retain their owners’ rights. The 1998 opening book is copyright Sandro Necchi. Users supply authorized local materials for their own installation. Steve Maughan created the native restoration. Engine Arena contributed Super’s multicore and Classic integration work. [Original restoration](https://github.com/stevemaughan/MChess-Pro-8.0-UCI-Compatible)
+Marty Hirsch and the original MChess team created MChess Professional 8. The original DOS materials, evaluation data and tablebases retain their owners’ rights. The 1998 opening book is copyright Sandro Necchi. Steve Maughan created the native restoration. Engine Arena contributed Super’s multicore and Classic integration work. The Windows application includes the native engine, book provider and DOS graphics. The GUI license applies to the GUI code; the upstream license describes the scope of the rewrite. [Original restoration](https://github.com/stevemaughan/MChess-Pro-8.0-UCI-Compatible)
 
 ## Libraries, runtime and build tools
 

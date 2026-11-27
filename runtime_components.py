@@ -1,4 +1,4 @@
-"""Locate and verify a local Super Classic 1.0 component installation."""
+"""Locate and verify Super Classic's bundled runtime or a source-build installation."""
 from contextlib import contextmanager
 import errno
 import hashlib
@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import sys
 import time
 
 from PIL import Image
@@ -18,12 +19,22 @@ GRAPHICS = ("pieces.png", "menubar.png", "glyphs.json", "title.png", "graphics.j
 PAYLOAD = (COMPONENT_ENGINE, COMPONENT_BOOK, LICENSE, *("graphics/" + name for name in GRAPHICS))
 
 
-def component_dir():
+def local_component_dir():
     override = os.environ.get("MCHESS_CLASSIC_COMPONENTS")
     if override:
         return Path(override).expanduser().absolute()
     local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     return local / "MChess Pro 8 Super Classic" / "components" / "1.0"
+
+
+def bundled_component_dir():
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "components" / "1.0"
+    return None
+
+
+def component_dir():
+    return bundled_component_dir() or local_component_dir()
 
 
 def sha256(path):

@@ -1,14 +1,18 @@
-# MChess Pro 8 Super Classic 1.0 for Windows 10 and 11 (x64)
+# MChess Pro 8 Super Classic for Windows 10 and 11 (x64)
 
 Classic brings the 640×480 MChess DOS playing screen to Windows x64, with the Super engine, its original opening book, and persistent learning. The familiar pieces, board colors, menu lettering, opening display, clocks, startup screen and move sounds are part of the playing interface.
 
-## First launch
+## Download and play
 
-Extract the Windows ZIP and run **MChess Pro 8 Super Classic.exe**. On a fresh installation, the setup window prepares the local components. If you have the previous validated Classic Windows executable, select that file. The importer checks its fingerprint and reads the engine, book provider and artwork directly. Keep your previous executable until setup completes. You can also import a prepared component folder you are entitled to use. No compiler or internet connection is needed for either route.
+[**Download MChess Pro 8 Super Classic for Windows**](https://github.com/saintlouischess-eng/MChess-Pro-8-Super-Classic/releases/latest/download/MChess-Pro-8-Super-Classic-Windows-x64.exe)
 
-For a new installation without either of those inputs, the source route uses Steve Maughan’s original v1.0 Win64 executable and local visual references. See [Component setup](COMPONENTS.md) for the exact inputs. Only the separately downloadable upstream executable with the fingerprint in the build lock is supported by this recipe. Classic keeps the imported components under the current Windows account. Its game recovery and learning databases are separate from those components.
+1. Double-click the downloaded EXE.
+2. At the DOS title screen, click or press any key.
+3. Play White by clicking a piece and its destination, or choose **Actions → Continuous self play** to watch Super play both sides. Press **Space** to pause. Select the same menu option again to stop.
 
-Press any key or click the DOS title screen. White is yours. Click the source and destination, drag a piece, or type a move and press Enter. F1 shows the keyboard controls. Under Actions you can trade sides, let Super play both colors, enter both sides yourself, take moves back and replay them. Space pauses and resumes. Closing the window saves the session. A restored game waits for your input.
+The single EXE includes the Super engine, DOS pieces and splash screen, opening book, sounds, and endgame tables. It plays offline on the first launch. If you prefer the ZIP, extract it and double-click **MChess Pro 8 Super Classic.exe** inside.
+
+You can also drag pieces, or type a move and press Enter. F1 shows the keyboard controls. Under Actions you can trade sides, enter both sides yourself, take moves back and replay them. Closing the window saves the session. A restored game waits for your input.
 
 Settings → Engine options reads the local engine’s UCI declarations. It provides threads, hash, ponder, move overhead, native book enablement and mode, seed, and tablebases. The first start uses one thread, 60 MiB, the original tournament book, and tablebases. Selecting **Engine defaults** restores the UCI binary’s defaults, including its book-off setting. Seed changes affect the next fresh game. Classic runs a generic Win64 engine based on the Super source, with a native extension for position learning. It closes its engine and book reader when you exit.
 
@@ -69,11 +73,7 @@ The score-drop gate and separate switch are documented in the [MChess restoratio
 
 ## Rebuild and verify
 
-Build from a fresh source checkout on 64-bit Windows using CPython 3.12 with Tk. The release source kit includes a hash-locked offline build environment. From the checkout root:
-
-```powershell
-py -3.12 build_public.py
-```
+The source kit includes the GUI source and a hash-locked offline Python build environment. Developers can rebuild the Windows application using the release executable or a prepared component directory. [Developer build instructions](BUILD.md)
 
 The GUI supports `--self-test <evidence-folder>` to run offscreen interactive and engine checks with a temporary game profile.
 

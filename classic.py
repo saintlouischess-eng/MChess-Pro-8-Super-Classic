@@ -28,7 +28,7 @@ from position_learning import PositionLearning, sample_cp
 from position_outbox import PositionOutbox
 from position_window import position_history, position_limits
 from engine_bridge import EngineBridge
-from runtime_components import component_dir
+from runtime_components import bundled_component_dir, component_dir, components_ready
 from screen import ASSETS, DEFAULT_COLORS, MENU_NAMES, MENU_X, NAVY, Screen
 from profile_state import SessionSlot, preferences, valid_session, keep_unreadable
 
@@ -1140,7 +1140,7 @@ class Classic:
 
     def about(self):
         self.modal(lambda:messagebox.showinfo(TITLE,
-            "Classic Windows interface 1.0.0\n\nMChess Professional 8 by Marty Hirsch\nOpening book by Sandro Necchi\n"
+            "Classic Windows interface 1.0.1\n\nMChess Professional 8 by Marty Hirsch\nOpening book by Sandro Necchi\n"
             "Native UCI restoration by Steve Maughan\nMulticore Super by the Engine Arena project\n\n"
             "Original DOS piece artwork from the restoration’s reference screen.\nOpening names from Lichess (CC0).\n"
             "The 66 embedded table files cover original three and four piece endings. KPPK and KPKP are excluded.\n\n"
@@ -1515,13 +1515,17 @@ def main():
     if len(sys.argv)==3 and sys.argv[1]=="--self-test":
         from verify import run
         raise SystemExit(run(sys.argv[2]))
-    from component_setup import ensure_components
     root=tk.Tk()
     root.withdraw()
-    if not ensure_components(root):
-        root.destroy()
-        return
     try:
+        bundle = bundled_component_dir()
+        if bundle is None:
+            from component_setup import ensure_components
+            if not ensure_components(root):
+                root.destroy()
+                return
+        elif not components_ready(bundle):
+            raise ValueError("The files bundled in this application failed verification. Download a fresh copy of MChess Pro 8 Super Classic.")
         app=Classic(root)
     except (OSError, ValueError, RuntimeError) as exc:
         messagebox.showerror("MChess Pro 8 Super Classic", str(exc), parent=root)

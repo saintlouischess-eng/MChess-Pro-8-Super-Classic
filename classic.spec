@@ -1,12 +1,21 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Public Windows starter. Every project-owned payload is listed explicitly."""
+"""One-file Windows application. Game components are embedded as verified data."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
 src = Path(SPECPATH)
 assets = src / "assets"
+sys.path.insert(0, str(src))
+from runtime_components import MANIFEST, PAYLOAD, check_destination, verify_install
+
+if not os.environ.get("MCHESS_CLASSIC_BUILD_COMPONENTS"):
+    raise SystemExit("Use build_public.py --components DIR to supply the verified components.")
+components = Path(os.environ["MCHESS_CLASSIC_BUILD_COMPONENTS"]).resolve()
+check_destination(components)
+verify_install(components)
 host = assets / "classic-book-host.exe"
 if hashlib.sha256(host.read_bytes()).hexdigest() != "cbfdad243e1b5add9648b1f152aa7f38702fa167e69da441e4af93b7b38fb6c2":
     raise SystemExit("The standalone book protocol host does not match the reviewed release.")
@@ -35,6 +44,10 @@ def system_runtime(name):
     return name == "ucrtbase.dll" or name.startswith(("api-ms-win-", "ext-ms-win-"))
 
 bundle.binaries = [entry for entry in bundle.binaries if not system_runtime(entry[0])]
+# The engine and book DLL run in separate processes and have their own native
+# build. Preserve their verified bytes without binary rewriting or UPX.
+bundle.datas.extend(("components/1.0/" + name, str(components / name), "DATA")
+                    for name in (*PAYLOAD, MANIFEST))
 exe = EXE(PYZ(bundle.pure), bundle.scripts, bundle.binaries, bundle.datas, [],
-          name="MChess Pro 8 Super Classic", console=False, upx=False, icon=str(assets / "app.ico"),
+          name="MChess Pro 8 Super Classic", console=False, upx=False, icon=str(components / "graphics/classic.ico"),
           version=str(src / "windows-version.txt"))

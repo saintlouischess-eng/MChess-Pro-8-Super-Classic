@@ -1,22 +1,17 @@
-# Build the Windows 10/11 x64 application
+# Rebuild the standalone Windows application
 
-Install an x64 CPython 3.12 distribution on Windows 10 or 11 with Tcl/Tk, the standard library and venv/ensurepip. The release kits include all nine pinned Python packages. From the source directory, run
+For playing chess, download and double-click the [Windows EXE](https://github.com/saintlouischess-eng/MChess-Pro-8-Super-Classic/releases/latest/download/MChess-Pro-8-Super-Classic-Windows-x64.exe). The steps below are for developers building another copy.
 
-```powershell
-py -3.12 build_public.py
-```
-
-The script verifies the SHA-256 of every wheel and source archive, creates a fresh virtual environment, installs only the locked wheels with PyPI access disabled, builds the windowed executable and inspects its archive. The output is `dist/MChess Pro 8 Super Classic.exe`. To choose temporary and output folders, supply `--work PATH --dist PATH`. A locally installed CPython 3.12 x64 executable can substitute for `py -3.12`. The reference build used 3.12.14. An interpreter supplied by another distributor can yield a different executable checksum.
-
-The standalone book reader in `assets/classic-book-host.exe` is checked by SHA-256 before and after freezing. The reference helper was compiled with the x86-64 MSYS2 UCRT64 MinGW-w64 GCC toolchain. To compare it to a rebuild, run
+Use CPython 3.12 x64 for Windows with Tk and venv/ensurepip. Download the source kit and the standalone Windows executable **from the same release**. Extract the source kit. Open PowerShell in its source directory and run:
 
 ```powershell
-py -3.12 build_book_host.py --out build/rebuilt-book-host.exe
-Get-FileHash build/rebuilt-book-host.exe,assets/classic-book-host.exe
+py -3.12 build_public.py --components-from-exe "C:\Downloads\MChess-Pro-8-Super-Classic-Windows-x64.exe"
 ```
 
-Other GCC versions may produce different bytes. See [the protocol and helper build options](BOOK_PROTOCOL.md).
+Substitute the path where you saved the EXE. The builder reads and verifies the native program, book provider and artwork from that file. Alternatively, supply a previously verified component directory using `--components "C:\Path\To\Components"`. Windows users only need the finished executable to play.
 
-The originals are supplied during component setup. The starter build needs the public files in this checkout. Its project-owned resources consist of the independent book reader, the generated icon, opening names, synthesized sounds, the local provisioning recipe and notices.
+The build creates an isolated Python environment, installs the locked offline wheels, freezes the executable, and audits its archive. The result is `dist/MChess Pro 8 Super Classic.exe`. Use `--work PATH` and `--dist PATH` to choose the build and output directories. The reference interpreter is CPython 3.12.14 x64.
 
-`requirements-build.lock` authenticates the wheels used by pip. `dependencies.json` records their origins and the digests of the matching source archives in `third-party-sources/`. The preferred source for python-chess is the included `chess-1.11.2.tar.gz` from PyPI. [Component licenses and attributions](notices/THIRD-PARTY.md)
+The native build recipe is in `release_build_native.py` with its pinned prerequisites in `native-build.lock.json`. The supplied book host can also be rebuilt with x86-64 MinGW-w64 GCC. Its source and command-line protocol are documented in [BOOK_PROTOCOL.md](BOOK_PROTOCOL.md).
+
+`requirements-build.lock` pins the wheels. `dependencies.json` records their origins and SHA-256 hashes along with the corresponding sources in `third-party-sources/`. [Component licenses and credits](notices/THIRD-PARTY.md)

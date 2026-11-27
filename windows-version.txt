@@ -1,16 +1,16 @@
 VSVersionInfo(
     ffi=FixedFileInfo(
-        filevers=(1, 0, 0, 0), prodvers=(1, 0, 0, 0),
+        filevers=(1, 0, 1, 0), prodvers=(1, 0, 1, 0),
         mask=0x3f, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
     kids=[
         StringFileInfo([StringTable('040904B0', [
             StringStruct('CompanyName', 'Engine Arena'),
             StringStruct('FileDescription', 'MChess Pro 8 Super Classic Windows interface'),
-            StringStruct('FileVersion', '1.0.0'),
+            StringStruct('FileVersion', '1.0.1'),
             StringStruct('InternalName', 'MChess Pro 8 Super Classic'),
             StringStruct('OriginalFilename', 'MChess Pro 8 Super Classic.exe'),
             StringStruct('ProductName', 'MChess Pro 8 Super Classic'),
-            StringStruct('ProductVersion', '1.0.0'),
+            StringStruct('ProductVersion', '1.0.1'),
         ])]),
         VarFileInfo([VarStruct('Translation', [0x0409, 1200])]),
     ])
