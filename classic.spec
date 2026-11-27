@@ -36,4 +36,5 @@ def system_runtime(name):
 
 bundle.binaries = [entry for entry in bundle.binaries if not system_runtime(entry[0])]
 exe = EXE(PYZ(bundle.pure), bundle.scripts, bundle.binaries, bundle.datas, [],
-          name="MChess Pro 8 Super Classic", console=False, upx=False, icon=str(assets / "app.ico"))
+          name="MChess Pro 8 Super Classic", console=False, upx=False, icon=str(assets / "app.ico"),
+          version=str(src / "windows-version.txt"))

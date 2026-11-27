@@ -14,7 +14,7 @@ from provision_graphics import LEGACY_SHA256, provision_graphics
 from runtime_components import (
     COMPONENT_BOOK, COMPONENT_ENGINE, LICENSE, MANIFEST, PAYLOAD, check_destination,
     component_dir, components_ready, install_lock, previous_directory, recover_install,
-    verify_install, verify_payload,
+    rename_component_directory, verify_install, verify_payload,
 )
 
 
@@ -41,12 +41,12 @@ def commit_install(stage, destination):
         check_destination(previous)
         replaced = stage.parent / "replaced"
     if destination.exists():
-        destination.rename(replaced)
+        rename_component_directory(destination, replaced)
     try:
-        stage.rename(destination)
+        rename_component_directory(stage, destination)
     except OSError:
         if replaced.exists() and not destination.exists():
-            replaced.rename(destination)
+            rename_component_directory(replaced, destination)
         raise
     if previous.exists():
         try:
@@ -275,11 +275,18 @@ def main(argv=None):
     log_path = args.pop("log")
     log = None
     def report(message, *, error=False):
-        stream = sys.stderr if error else sys.stdout
-        if stream:
-            print(message, file=stream, flush=True)
         if log:
             print(message, file=log, flush=True)
+        stream = sys.stderr if error else sys.stdout
+        if stream:
+            try:
+                text = str(message)
+                if stream.encoding:
+                    text = text.encode(stream.encoding, "backslashreplace").decode(stream.encoding)
+                print(text, file=stream, flush=True)
+            except (OSError, ValueError):
+                # A closed output pipe cannot change the component installation.
+                pass
     try:
         if log_path:
             log = log_path.open("a", encoding="utf-8")

@@ -1,4 +1,5 @@
 """Run local setup regressions. Set MCHESS_CLASSIC_TEST_LEGACY to test an owned GUI EXE."""
+import io
 import json
 import os
 from pathlib import Path
@@ -8,12 +9,84 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from component_setup import commit_install, ensure_components, install_components
+from component_setup import commit_install, ensure_components, install_components, main as setup_cli
 from provision_graphics import title_from_capture
-from runtime_components import MANIFEST, components_ready, install_lock, previous_directory
+from runtime_components import MANIFEST, components_ready, install_lock, previous_directory, recover_install
 
 
 class SetupTests(unittest.TestCase):
+    def test_console_encoding_and_disconnected_output_do_not_fail_setup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "René 李"
+            log = Path(tmp) / "setup.log"
+            def install(**options):
+                options["progress"]("Checking…")
+                return folder
+            raw = io.BytesIO()
+            console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
+            with patch("component_setup.install_components", install), patch("sys.stdout", console):
+                self.assertEqual(setup_cli(["--prepared", str(folder)]), 0)
+                self.assertEqual(setup_cli(["--prepared", str(folder), "--log", str(log)]), 0)
+            self.assertIn(b"\\u674e", raw.getvalue())
+            self.assertIn(str(folder), log.read_text(encoding="utf-8"))
+            with patch("component_setup.install_components", install), patch("sys.stdout") as closed:
+                closed.encoding = "utf-8"
+                closed.write.side_effect = BrokenPipeError()
+                self.assertEqual(setup_cli(["--prepared", str(folder)]), 0)
+
+    @staticmethod
+    def windows_error(number):
+        exc = PermissionError(f"Injected Windows file error {number}")
+        exc.winerror = number
+        return exc
+
+    def test_transient_backup_promotion_and_recovery_locks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage, target = root / "pack", root / "components"
+            backup = previous_directory(target)
+            stage.mkdir()
+            target.mkdir()
+            (stage / MANIFEST).write_text("new-generation")
+            (target / MANIFEST).write_text("old-generation")
+            rename = Path.rename
+            faults = {target: 32, stage: 5}
+            def sometimes_locked(path, destination):
+                if path in faults:
+                    raise self.windows_error(faults.pop(path))
+                return rename(path, destination)
+            with patch.object(Path, "rename", sometimes_locked), patch("runtime_components.time.sleep") as sleep:
+                commit_install(stage, target)
+                self.assertEqual((target / MANIFEST).read_text(), "new-generation")
+                rename(target, backup)
+                faults[backup] = 33
+                recover_install(target)
+                self.assertEqual((target / MANIFEST).read_text(), "new-generation")
+                self.assertEqual(sleep.call_count, 3)
+
+    def test_persistent_windows_lock_restores_prior_generation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage, target = root / "pack", root / "components"
+            stage.mkdir()
+            target.mkdir()
+            (target / MANIFEST).write_text("old-generation")
+            rename = Path.rename
+            attempts = []
+            def stage_locked(path, destination):
+                if path == stage:
+                    attempts.append(path)
+                    raise self.windows_error(5)
+                return rename(path, destination)
+            with patch.object(Path, "rename", stage_locked), patch("runtime_components.time.sleep") as sleep:
+                with self.assertRaises(PermissionError):
+                    commit_install(stage, target)
+            self.assertEqual(len(attempts), 7)
+            self.assertAlmostEqual(sum(call.args[0] for call in sleep.call_args_list), 6)
+            self.assertEqual((target / MANIFEST).read_text(), "old-generation")
+            self.assertTrue(stage.exists())
+            self.assertFalse(previous_directory(target).exists())
+
     def test_invalid_input_and_unrelated_files_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -48,8 +121,10 @@ class SetupTests(unittest.TestCase):
                 if path == stage:
                     raise PermissionError("injected sharing violation")
                 return rename(path, name)
-            with patch.object(Path, "rename", fail_stage), self.assertRaises(PermissionError):
-                commit_install(stage, target)
+            with patch.object(Path, "rename", fail_stage), patch("runtime_components.time.sleep") as sleep:
+                with self.assertRaises(PermissionError):
+                    commit_install(stage, target)
+                sleep.assert_not_called()
             self.assertEqual((target / MANIFEST).read_text(), "old-generation")
             self.assertFalse(previous_directory(target).exists())
 
@@ -91,7 +166,7 @@ class SetupTests(unittest.TestCase):
             for child in widget.winfo_children():
                 yield child
                 yield from widgets(child)
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"MCHESS_CLASSIC_COMPONENTS": str(Path(tmp) / "installed")}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"MCHESS_CLASSIC_COMPONENTS": str(Path(tmp) / "René 李" / "installed")}):
             root = tk.Tk()
             root.withdraw()
             try:

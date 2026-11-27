@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import time
 
 from PIL import Image
 
@@ -105,12 +106,26 @@ def install_lock(directory):
             msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+def rename_component_directory(source, destination):
+    """Allow six seconds for transient Windows handles on a component directory."""
+    delays = iter((0.1, 0.2, 0.4, 0.8, 1.6, 2.9))
+    while True:
+        try:
+            source.rename(destination)
+            return
+        except OSError as exc:
+            delay = next(delays, None)
+            if getattr(exc, "winerror", None) not in (5, 32, 33) or delay is None:
+                raise
+            time.sleep(delay)
+
+
 def recover_install(directory):
     """Recover a previous directory left between the two install renames."""
     previous = previous_directory(directory)
     if not directory.exists() and previous.exists():
         check_destination(previous)
-        previous.rename(directory)
+        rename_component_directory(previous, directory)
 
 
 def components_ready(directory=None):
