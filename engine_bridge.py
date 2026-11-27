@@ -69,7 +69,12 @@ class LiveProtocol(chess.engine.UciProtocol):
 
     def line_received(self, line):
         if line.startswith("info ") and self.event_sink and hasattr(self,"exact_by_move"):
-            info = chess.engine._parse_uci_info(line[5:], self.board, chess.engine.INFO_ALL)
+            payload, marker, count = line[5:].rpartition(" rootmovecount ")
+            info = chess.engine._parse_uci_info(payload if marker else line[5:], self.board, chess.engine.INFO_ALL)
+            if marker and count.isdecimal() and "currmove" in info:
+                total = int(count)
+                if 1 <= info.get("currmovenumber", 0) <= total:
+                    info["root_total"] = total
             if ("score" in info and info.get("pv") and info.get("depth",0)>=4
                     and info.get("nodes") and not (info.get("upperbound") or info.get("lowerbound"))):
                 self.exact_by_move[info["pv"][0].uci()]=info

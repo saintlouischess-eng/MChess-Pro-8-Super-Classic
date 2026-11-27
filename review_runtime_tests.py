@@ -46,6 +46,26 @@ class RuntimeChecks(unittest.TestCase):
             self.idles.popleft()()
         self.fail("Idle callbacks continually rescheduled themselves")
 
+    def test_considering_tracks_reported_candidate_and_clears_on_new_depth(self):
+        app = self.open_app()
+        candidate = chess.Move.from_uci("g1f3")
+        planned = chess.Move.from_uci("e2e4")
+        reply = chess.Move.from_uci("e7e5")
+        def report(**data):
+            app.on_event(("info", app.token, data))
+        report(depth=5, pv=[planned, reply], nodes=1000, nps=20000)
+        report(depth=5, currmove=candidate, currmovenumber=4, root_total=20)
+        self.assertIn("( 4/20)", app.considering)
+        self.assertTrue(app.considering.startswith("Ng1-f3"))
+        self.assertEqual(app.planning, "e2-e4")
+        self.assertEqual(app.counter_fields([]), ("NPS", "20,000"))
+        report(depth=6, pv=[planned, reply])
+        self.assertEqual(app.considering, "")
+        report(depth=6, currmove=candidate, currmovenumber=1)
+        self.assertEqual(app.considering, "Ng1-f3")
+        report(depth=6, currmove=candidate, currmovenumber=21, root_total=20)
+        self.assertEqual(app.considering, "Ng1-f3")
+
     def key(self, app, name):
         app.keyboard(SimpleNamespace(widget=app.root, keysym=name, state=0, char=""))
 

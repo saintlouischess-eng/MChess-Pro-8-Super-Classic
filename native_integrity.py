@@ -23,7 +23,7 @@ def verify(actual, expected, label):
         raise ValueError(f"{label}: expected SHA-256 {expected}, got {actual}")
 
 
-def verify_component(path, name=None):
+def verify_component(path, name=None, *, allow_previous=True):
     """Return the actual file SHA-256. Reject any unexpected component contents."""
     path = Path(path)
     name = name or path.name
@@ -33,19 +33,26 @@ def verify_component(path, name=None):
         return digest
     if name != ENGINE:
         raise ValueError(f"Unknown Classic component: {name}")
-    metadata = LOCK["engine_linker_metadata"]
-    if path.stat().st_size != metadata["file_size"]:
+    candidates = [LOCK["engine_linker_metadata"]]
+    if allow_previous:
+        candidates.extend(LOCK.get("previous_engine_linker_metadata", []))
+    size = path.stat().st_size
+    candidates = [metadata for metadata in candidates if metadata["file_size"] == size]
+    if not candidates:
         raise ValueError(f"Unexpected Classic engine size: {path}")
-    data = bytearray(path.read_bytes())
+    data = path.read_bytes()
     actual = hashlib.sha256(data).hexdigest()
     # LLD varies three copies of its timestamp and eight bytes of its CodeView
     # PDB identifier across checkout paths. All other bytes must match Classic.
-    timestamps = [data[i:i+4] for i in metadata["timestamp_offsets"]]
-    if any(timestamp != timestamps[0] for timestamp in timestamps):
-        raise ValueError(f"Inconsistent Classic engine linker timestamps: {path}")
-    for offset in metadata["timestamp_offsets"]:
-        data[offset:offset+4] = bytes(4)
-    offset = metadata["pdb_identifier_offset"]
-    data[offset:offset+8] = bytes(8)
-    verify(hashlib.sha256(data).hexdigest(), metadata["normalized_sha256"], name)
-    return actual
+    for metadata in candidates:
+        offsets = metadata["timestamp_offsets"]
+        if any(data[i:i+4] != data[offsets[0]:offsets[0]+4] for i in offsets):
+            continue
+        normalized = bytearray(data)
+        for offset in offsets:
+            normalized[offset:offset+4] = bytes(4)
+        offset = metadata["pdb_identifier_offset"]
+        normalized[offset:offset+8] = bytes(8)
+        if hashlib.sha256(normalized).hexdigest() == metadata["normalized_sha256"]:
+            return actual
+    raise ValueError(f"Unexpected Classic engine fingerprint: {path}")

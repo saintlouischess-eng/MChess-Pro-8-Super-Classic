@@ -23,6 +23,27 @@ def descendants(parent):
 
 
 class DisplayTests(unittest.TestCase):
+    def test_dos_footer_matches_sapphire_frame_and_speed_mode(self):
+        app = self.app
+        app.evaluation = "+0.67"
+        app.info = {"nodes": 650909, "nps": 2130745}
+        app.prefs.update(level="Seconds per move", seconds=5, total_positions=True)
+
+        def assert_row(image, y, reference):
+            expected = Image.new("RGB", (152, 16), "#102061")
+            for i, char in enumerate(reference):
+                if char != " ":
+                    expected.paste("#f2f2f2", (8*i, 0, 8*i+8, 16), app.screen.glyph(char))
+            actual = image.crop((480, y, 632, y+16))
+            self.assertIsNone(ImageChops.difference(actual, expected).getbbox(), reference)
+
+        image = app.screen.render(app)
+        assert_row(image, 431, "Evaluation   + 0.67")
+        assert_row(image, 447, "Positions   650,909")
+        assert_row(image, 463, "5   sec    per move")
+        app.prefs["total_positions"] = False
+        assert_row(app.screen.render(app), 447, "NPS       2,130,745")
+
     def setUp(self):
         profile=tempfile.TemporaryDirectory()
         self.addCleanup(profile.cleanup)
@@ -145,11 +166,11 @@ class DisplayTests(unittest.TestCase):
         moves=a.book_moves()
         self.assertEqual(len(moves),20)
         a.canvas.event_generate("<MouseWheel>",delta=-480,**self.coords(520,230))
-        self.assertEqual((a.book_scroll,a.scrollback),(7,0))
+        self.assertEqual((a.book_scroll,a.scrollback),(5,0))
         a.canvas.event_generate("<MouseWheel>",delta=120,**self.coords(520,230))
-        self.assertEqual(a.book_scroll,4)
+        self.assertEqual(a.book_scroll,2)
         a.canvas.event_generate("<ButtonPress-1>",**self.coords(510,183))
-        self.assertEqual(a.moves,[moves[4][0]])
+        self.assertEqual(a.moves,[moves[2][0]])
         a.reset_board(chess.Board())
         a.labels=[(n,c,"e4" if c else "e5") for n in range(1,30) for c in (True,False)]
         a.cursor=len(a.labels);a.board.fullmove_number=30
@@ -159,6 +180,61 @@ class DisplayTests(unittest.TestCase):
         a.change_scroll(1);self.assertEqual(a.scrollback,10)
         a.change_scroll(-100);self.assertEqual(a.scrollback,0)
         a.reset_board(chess.Board())
+
+    def test_native_book_columns_after_a_move_and_after_navigation(self):
+        a=self.app
+        def panel():
+            with patch.object(a.screen,"text",wraps=a.screen.text) as draw:
+                a.screen.render(a)
+            return {(x,y,str(label)) for (x,y,label,*_),kwargs in draw.call_args_list}
+        first=panel()
+        self.assertIn((520,160,"Book Moves"),first)
+        self.assertIn((536-5*8,176,"d2-d4"),first)
+        self.assertFalse(any(560<=x<=624 and 176<=y<=400 for x,y,_ in first))
+        a.push(a.board.parse_san("e4"))
+        black=a.book_moves()
+        reply=black[0][0]
+        label=a.display_move(a.board,reply)
+        a.prefs["flipped"]=True
+        second=panel()
+        self.assertIn((536-5*8,176,"d2-d4"),second)
+        self.assertIn((624-len(label)*8,176,label),second)
+        a.canvas.event_generate("<MouseWheel>",delta=-120,**self.coords(510,190))
+        a.canvas.event_generate("<ButtonPress-1>",**self.coords(510,183))
+        self.assertEqual((a.cursor,a.book_scroll),(1,0))
+        a.canvas.event_generate("<ButtonPress-1>",**self.coords(595,183))
+        self.assertEqual(a.moves[-1],reply)
+        a.navigate(-2)
+        self.assertEqual(a.book_scroll,0)
+        self.assertFalse(any(560<=x<=624 and 176<=y<400 for x,y,_ in panel()))
+
+    def test_black_to_move_analysis_uses_black_column_first(self):
+        a=self.app
+        a.mode="Analysis"
+        a.pv_board=chess.Board()
+        a.pv_board.push_san("e4")
+        a.pv_words=["e7-e5","Ng1-f3","Nb8-c6"]
+        with patch.object(a.screen,"text",wraps=a.screen.text) as draw:
+            a.screen.render(a)
+        fields={(x,y,str(label)) for (x,y,label,*_),kwargs in draw.call_args_list}
+        self.assertIn((528,160,"Analysis"),fields)
+        self.assertIn((568,176,"e7-e5"),fields)
+        self.assertIn((504,192,"Ng1-f3"),fields)
+        self.assertIn((568,192,"Nb8-c6"),fields)
+
+    def test_book_grade_letters_and_personal_exclusions(self):
+        a=self.app
+        grades={0:"x",1:"e",2:"2",3:"d",4:"c",5:"b",6:"a",7:"r"}
+        a.prefs["include_factory"]=False
+        for grade,move in enumerate(list(a.board.legal_moves)[:8]):
+            a.library.grade_moves(a.active_book,[(a.board,move)],grade)
+        moves=a.book_moves()
+        with patch.object(a.screen,"text",wraps=a.screen.text) as draw:
+            a.screen.render(a)
+        fields={(x,y,str(label)) for (x,y,label,*_),kwargs in draw.call_args_list}
+        self.assertEqual(len(moves),8)
+        for i,(_,grade) in enumerate(moves):
+            self.assertIn((472,176+i*16,grades[grade]),fields)
 
     def test_browse_sole_book_move_requires_confirmation(self):
         a=self.app

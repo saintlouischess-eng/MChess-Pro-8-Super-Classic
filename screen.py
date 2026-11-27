@@ -77,11 +77,51 @@ class BitmapText:
 
 class Screen(BitmapText):
     arrows=(("forward",432,166),("up",432,249),("down",432,313),("back",432,395))
-    book_capacity=13
+    book_capacity=15
+    book_first_y=176
+    book_left={chess.WHITE:472,chess.BLACK:560}
+    book_right={chess.WHITE:536,chess.BLACK:624}
+
+    def footer_row(self, y, label, value):
+        """The DOS right panel occupies columns 60 through 78, inclusive."""
+        left, right = 480, 632
+        self.text(left, y, label)
+        if not value:
+            return
+        start = right - 8 * len(value)
+        after_label = left + 8 * (len(label) + 1)
+        if start >= after_label:
+            self.text(start, y, value)
+            return
+        # Long modern node counts can exceed the original numeric field.
+        # Keep every digit and the fixed column edges, compressing only the value.
+        mask = Image.new("1", (len(value) * 8, 16))
+        for i, char in enumerate(value):
+            mask.paste(self.glyph(char), (8 * i, 0))
+        fitted = mask.resize((right - after_label, 16), Image.Resampling.NEAREST)
+        self.image.paste(INK, (after_label, y, right, y + 16), fitted)
 
     @classmethod
-    def book_offset(cls,offset,count):
-        return max(0,min(offset,count-cls.book_capacity))
+    def book_offset(cls,offset,count,capacity=None):
+        return max(0,min(offset,count-(cls.book_capacity if capacity is None else capacity)))
+
+    @classmethod
+    def book_rows(cls,app):
+        # The DOS list fills the status row. Reserve it for actionable messages
+        # such as pause, failure, typed move entry or a finished game.
+        routine=("White to move","Black to move","White thinking","Black thinking","Monitor")
+        return cls.book_capacity if not app.typed and app.banner() in routine else cls.book_capacity-1
+
+    def draw_book_column(self,app,board,moves,offset,capacity):
+        side=board.turn
+        excluded={entry.move for entry in app.entries(board) if entry.manual==0 or entry.learned==0}
+        for i,(move,grade) in enumerate(moves[offset:offset+capacity]):
+            y=self.book_first_y+i*16
+            rank=("x" if move in excluded else " ","e","2","d","c","b","a","r")[grade]
+            label=app.display_move(board,move)
+            x=self.book_right[side]-8*len(label)
+            self.text(min(self.book_left[side],x-8),y,rank)
+            self.text(x,y,label)
 
     @staticmethod
     def score_capacity(detailed):
@@ -179,6 +219,7 @@ class Screen(BitmapText):
             self.text(max(408,488-8*len(number)),y,number,GREEN,10)
             self.text(504,y,white,GREEN,8)
             self.text(568,y,black,GREEN,8)
+        book = [] if epd or app.job == "hint" else app.book_moves()
         if detailed:
             for label,x,y in (() if epd else self.arrows):
                 direction={"forward":(1,0),"back":(-1,0),"up":(0,-1),"down":(0,1)}[label]
@@ -186,26 +227,27 @@ class Screen(BitmapText):
                 shape=[(x+dx*u-dy*v,y+dy*u+dx*v) for u,v in
                        ((-16,-3),(4,-3),(4,-9),(17,0),(4,9),(4,3),(-16,3))]
                 draw.polygon(shape,fill=SILVER,outline="#05091b")
-            book=[] if epd else app.book_moves()
+            filled_status_row=False
             if book:
-                self.text(516,160,"Book moves",INK)
-                offset=self.book_offset(app.book_scroll,len(book))
-                for i,(m,grade) in enumerate(book[offset:offset+self.book_capacity]):
-                    if app.prefs["san"]:name=app.board.san(m)
-                    else:
-                        p=app.board.piece_at(m.from_square)
-                        prefix=p.symbol().upper() if p and p.piece_type!=chess.PAWN else ""
-                        name=prefix+chess.square_name(m.from_square)+("x" if app.board.is_capture(m) else "-")+chess.square_name(m.to_square)
-                        if app.board.is_castling(m):name=app.board.san(m)
-                        if m.promotion:name+="="+chess.piece_symbol(m.promotion).upper()
-                    rank={0:" ",1:"e",6:"a"}.get(grade,str(grade))
-                    self.text(472,176+i*16,f"{rank}  {name}",INK,20)
-            elif app.pv_words and app.show_search:
-                self.text(480,160,"Principal variation",INK,19)
-                for i,word in enumerate(app.pv_words[:10]):
-                    self.text(504+(i%2)*64,177+16*(i//2),word,INK,8)
+                self.text(520,160,"Book Moves")
+                capacity=self.book_rows(app)
+                offset=self.book_offset(app.book_scroll,len(book),capacity)
+                self.draw_book_column(app,board,book,offset,capacity)
+                previous_count=0
+                if board.move_stack:
+                    previous=board.copy(stack=1)
+                    previous.pop()
+                    previous_moves=app.book_moves(previous)
+                    self.draw_book_column(app,previous,previous_moves,0,capacity)
+                    previous_count=len(previous_moves)
+                filled_status_row=capacity==self.book_capacity and max(len(book)-offset,previous_count)>=capacity
+            elif app.show_search and (app.pv_words or app.has_search_info() or app.mode=="Analysis"):
+                self.text(528,160,"Analysis")
+                first_side=app.pv_board.turn if app.pv_board is not None else board.turn
+                for i,word in enumerate(app.pv_words[:22],0 if first_side else 1):
+                    self.text(504+(i%2)*64,176+16*(i//2),word,INK,8)
             if app.typed and not epd:self.text(464,400,"> "+app.typed,INK,21)
-            elif app.banner():self.text(464,400,app.banner(),INK,21)
+            elif not filled_status_row and app.banner():self.text(464,400,app.banner(),INK,21)
         elif not epd and app.clock_visible():
             self.text(416,385,"White " + app.clock_label(chess.WHITE))
             self.text(416,401,"Black " + app.clock_label(chess.BLACK))
@@ -214,16 +256,23 @@ class Screen(BitmapText):
         draw.line((2,425,637,425),fill=EDGE)
         draw.line((2,427,637,427),fill=EDGE)
         if app.show_search:
-            self.text(8,431,"DEPTH"); self.text(88,431,"Considering"); self.text(320,431,"Planning")
-            self.text(56,431,app.depth,INK,3)
-            self.text(184,431,app.considering,INK,16)
-            self.text(392,431,app.planning,INK,10)
-            self.text(480,431,"Evaluation",INK,11)
-            self.text(572,431,app.evaluation,INK,8)
-            self.text(8,447," ".join(app.pv_words[:8]),INK,57)
-            self.text(480,447,app.counter_label(),INK,20)
+            searched = app.has_search_info()
+            if searched:
+                self.text(8,431,"DEPTH"); self.text(88,431,"Considering"); self.text(320,431,"Planning")
+                self.text(56,431,app.depth.rjust(2),INK,3)
+                self.text(184,431,app.considering,INK,17)
+                self.text(392,431,app.planning,INK,10)
+                self.text(8,447," ".join(app.pv_words[:8]),INK,57)
+            evaluation = app.evaluation
+            label, value = app.counter_fields(book)
+            if not evaluation and not searched and value in ("STYLE", "BOOK"):
+                evaluation = "0.00"
+            elif evaluation.startswith(("+","-")):
+                evaluation = evaluation[0] + " " + evaluation[1:]
+            self.footer_row(431,"Evaluation",evaluation)
+            self.footer_row(447,label,value)
         self.text(8,463,app.status_line(),GREEN,58)
-        self.text(480,463,app.level_label(),INK,20)
+        self.footer_row(463,*app.level_fields())
         if not detailed and app.typed and not epd:
             self.text(416,31,"> "+app.typed,INK,27)
         elif not detailed and app.banner():

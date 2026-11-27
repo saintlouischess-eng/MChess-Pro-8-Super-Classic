@@ -20,6 +20,8 @@ Levels offers fixed time, fixed depth, game clocks with increment, repeating tou
 
 ## Playing, study and recovery
 
+The lower right of the playing screen shows the evaluation, counter and time control. At the starting position the middle row reads **NORMAL STYLE**. It displays the selected book in the opening and the engine’s **NPS** during search. Turn off **Display → Nodes per second** to see cumulative positions. **Considering** identifies the move currently under examination and its ordinal within the root move list. **Planning** shows the move Super currently prefers.
+
 Both clocks wait for the first legal move. With a game clock and increment, the first player receives the usual increment when the move is played, then the opponent's clock starts. Super can think immediately when it plays the opening move.
 
 **Actions → Continuous self play** lets Super play a series of games with the current level, clock, engine settings and opening variety. Classic writes each finished game to its own PGN in the window’s recovery folder under `self-play-games` before resetting the board. Press Space to pause or resume. Select Continuous self play again to stop. Ordinary **Self play** plays a single game. A recovered continuous session opens paused so a restart cannot silently start playing.

@@ -132,7 +132,7 @@ def build_components(upstream_engine, output_dir, *, super_archive=None, zig_arc
         progress("Compiling the opening book helper and engine. This can take several minutes.")
         artifacts = compile_components(stage, scratch, zig)
         for name, path in artifacts.items():
-            verify_component(path, name)
+            verify_component(path, name, allow_previous=False)
         artifacts["LICENSE-MChess.txt"] = stage / "LICENSE"
 
         # Finish all verification before installing any output. Replace each file atomically.

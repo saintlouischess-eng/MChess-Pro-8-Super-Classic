@@ -253,7 +253,54 @@
                  const i: u16 = @intCast(self.idx);
 --- a/src/uci_report.zig
 +++ b/src/uci_report.zig
-@@ -478,6 +478,22 @@
+@@ -190,6 +190,8 @@
+         /// Lines are printed only when set (the stop request is read either way).
+         enabled: bool = true,
+         t0: i96 = 0,
++        last_root_depth: i16 = 0,
++        last_root_ms: u64 = 0,
+         /// The side to move at the root (the program's side, DG:8DDE).
+         white: bool = true,
+         /// The root position (DG:9EF6) as the search began.
+@@ -254,6 +256,8 @@
+ 
+         pub fn begin(r: *Self) void {
+             r.t0 = r.go_ns orelse r.now();
++            r.last_root_depth = 0;
++            r.last_root_ms = 0;
+             // The program's side DG:8DDE at its home; the board the domain's `Position`.
+             r.white = r.root.home().get(0x8DDE) == 0;
+             @memcpy(&r.board, &r.root.node.dom.p.board);
+@@ -389,13 +393,25 @@
+             switch (callee) {
+                 .make => if (site == 0x24BC and r.enabled) {
+                     const ms = r.elapsedMs();
+-                    if (ms < 1000) return;
+-                    const i: usize = st.root_move_number.* -% 1;
++                    const number = st.root_move_number.*;
++                    if (st.legal_count.* <= 0) return;
++                    const count: u8 = @intCast(st.legal_count.*);
++                    if (number == 0 or number > count) return;
++                    // Only the coordinator owns this reporter. Report its current
++                    // candidate, without counting the helpers' move searches twice.
++                    const depth = @max(st.depth.*, 1);
++                    if (r.last_root_depth == depth and number != count and
++                        ms -| r.last_root_ms < 75) return;
++                    r.last_root_depth = depth;
++                    r.last_root_ms = ms;
++                    const i: usize = number - 1;
+                     if (i >= rs.max_root_moves) return;
+                     const m = st.root_moves[i];
+                     var mb: [5]u8 = undefined;
+                     const promo: u8 = if ((r.board[m[0]] == 1 or r.board[m[0]] == 8) and (m[1] >= 91 or m[1] <= 28)) m[2] else 0;
+-                    r.out.print("info depth {d} currmove {s} currmovenumber {d}", .{ @max(st.depth.*, 1), fen.formatMove(.{ .from = m[0], .to = m[1], .promotion = promo }, &mb), st.root_move_number.* });
++                    r.out.print("info depth {d} currmove {s} currmovenumber {d} rootmovecount {d}", .{
++                        depth, fen.formatMove(.{ .from = m[0], .to = m[1], .promotion = promo }, &mb), number, count,
++                    });
+                 },
+                 .show_score => {
+                     const score: i16 = @bitCast(args[2]);
+@@ -478,6 +494,22 @@
                  r.completed = st.depth.*;
                  r.completed_score = res;
                  r.pvLine(st, st.depth.*, res, .exact);

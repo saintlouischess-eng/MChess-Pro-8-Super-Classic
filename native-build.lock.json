@@ -20,13 +20,29 @@
     "archive_sha256": "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"
   },
   "components": {
-    "MChess-Pro-8-Super-Classic-Win64.exe": "d180eb52d3e4cef63341a2ec7c5f83d718246653bf01ce26d142a2e6825f0e6d",
+    "MChess-Pro-8-Super-Classic-Win64.exe": "45e3ed04e0444b32457d21a6fe0b589047405b2f9687483a5207dfb7b6b95756",
     "book_display.dll": "37663d8eaed8262ae08de2bff14f6ec52af9ff724eb4754ad4ce167b5f255531"
   },
   "engine_linker_metadata": {
     "file_size": 24854016,
-    "timestamp_offsets": [128, 24783876, 24783904],
+    "timestamp_offsets": [
+      128,
+      24783876,
+      24783904
+    ],
     "pdb_identifier_offset": 24783932,
-    "normalized_sha256": "b7a590e43c0cae7662f21f73e563db2fce2116ce7a69afefe5d512d49d82c276"
-  }
+    "normalized_sha256": "c9d9df5e968632251c6e11d38883d88ec0a027640a624f5b4248d9655b439a1a"
+  },
+  "previous_engine_linker_metadata": [
+    {
+      "file_size": 24854016,
+      "timestamp_offsets": [
+        128,
+        24783876,
+        24783904
+      ],
+      "pdb_identifier_offset": 24783932,
+      "normalized_sha256": "b7a590e43c0cae7662f21f73e563db2fce2116ce7a69afefe5d512d49d82c276"
+    }
+  ]
 }

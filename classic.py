@@ -39,7 +39,7 @@ ENGINE_DEFAULT = {"Hash":60, "Threads":1, "OwnBook":False, "Book":"Tournament",
 DEFAULTS = {"engine":dict(ENGINE_DEFAULT, OwnBook=True), "level":LEVELS[0],"seconds":5,
             "depth":8,"minutes":5,"increment":0,"period":40,"nodes":100000,
             "coords":True,"show_last":False,"show_targets":False,"show_search":True,
-            "sound":True,"san":False,"nps":False,"detailed":True,"flipped":False,
+            "sound":True,"san":False,"total_positions":False,"detailed":True,"flipped":False,
             "player":"Player","splash":True,"classic_tones":True,"colors":list(DEFAULT_COLORS),
             "active_book":1,"learning":True,"include_factory":True,"vary_selfplay":True,
             "position_learning":True}
@@ -62,6 +62,8 @@ def move_label(board, move, san=False):
     join="x" if board.is_capture(move) else "-"
     label=("" if symbol=="P" else symbol)+chess.square_name(move.from_square)+join+chess.square_name(move.to_square)
     if move.promotion:label+="="+chess.piece_symbol(move.promotion).upper()
+    if board.gives_check(move):
+        label += board.san(move)[-1]
     return label
 
 
@@ -172,7 +174,7 @@ class Classic:
              item("Legal move dots",lambda:self.toggle("show_targets"),lambda:self.show_targets),
              item("Search information",lambda:self.toggle("show_search"),lambda:self.show_search),
              item("Clocks and variation panel",lambda:self.toggle("detailed"),lambda:self.prefs["detailed"]),
-             item("Nodes per second",lambda:self.toggle("nps"),lambda:self.prefs["nps"]),
+             item("Nodes per second",lambda:self.toggle("total_positions"),lambda:not self.prefs["total_positions"]),
              item("Short algebraic notation",lambda:self.toggle("san"),lambda:self.prefs["san"]),
              item("Startup title screen",lambda:self.toggle("splash"),lambda:self.prefs["splash"]),
              item("Light square color...",lambda:self.pick_color(0)),item("Dark square color...",lambda:self.pick_color(1)),
@@ -295,11 +297,15 @@ class Classic:
     def freeze_clock(self):
         self.clocks=self.time_left();self.elapsed=self.elapsed_now();self.clock_mark=None
 
-    def level_label(self):
+    def level_fields(self):
         p=self.prefs
-        return {"Seconds per move":f"{p['seconds']}  sec    per move","Fixed depth":f"Fixed depth {p['depth']}",
-                "Game clock":f"{p['minutes']} min + {p['increment']} sec",
-                "Tournament clock":f"{p['period']} moves / {p['minutes']}m","Fixed nodes":f"{p['nodes']} nodes"}[p["level"]]
+        if p["level"] == "Seconds per move":
+            seconds = str(p["seconds"])
+            return seconds.ljust(max(4, len(seconds) + 1)) + "sec", "per move"
+        return {"Fixed depth": ("Fixed depth", str(p["depth"])),
+                "Game clock": (f"{p['minutes']} min", f"+ {p['increment']} sec"),
+                "Tournament clock": ("1 move" if p['period'] == 1 else f"{p['period']} moves", f"/ {p['minutes']}m"),
+                "Fixed nodes": (f"{p['nodes']:,}", "node" if p['nodes'] == 1 else "nodes")}[p["level"]]
 
     def limit(self):
         p=self.prefs;mode=p["level"]
@@ -312,10 +318,32 @@ class Classic:
         return chess.engine.Limit(white_clock=max(.001,white),black_clock=max(.001,black),
                                   white_inc=inc,black_inc=inc,remaining_moves=left)
 
-    def counter_label(self):
-        key="nps" if self.prefs["nps"] else "nodes"
-        value=self.info.get(key)
-        return ("NPS " if key=="nps" else "Positions ")+(f"{value:,}" if value is not None else "")
+    def has_search_info(self):
+        return bool(self.info.get("currmove") or self.info.get("nodes") or self.info.get("nps"))
+
+    def counter_fields(self,book):
+        if self.has_search_info():
+            key = "nodes" if self.prefs["total_positions"] else "nps"
+            value = self.info.get(key)
+            if value is None:
+                return "", ""
+            return ("Positions" if key == "nodes" else "NPS"), f"{value:,}"
+        if self.mode in ("Analysis", "EPD") or self.job == "hint":
+            return "", ""
+        if self.cursor == 0 and self.start.fen() == chess.STARTING_FEN:
+            return "NORMAL", "STYLE"
+        mode = self.prefs["engine"]["Book"]
+        threshold = 1 if mode == "Variety" else 2
+        if self.prefs["engine"]["OwnBook"] and (any(grade >= threshold for _,grade in book)
+                or self.info.get("string","").startswith("book move:")):
+            name = "Wide variety" if mode == "Variety" else mode
+            if not self.prefs["include_factory"] and not self.library.unavailable:
+                try:
+                    name = self.library.books().get(self.active_book, "Personal")
+                except sqlite3.DatabaseError:
+                    name = "Personal"
+            return name.upper()[:14], "BOOK"
+        return "", ""
 
     def status_line(self):
         if self.notice and time.monotonic()<self.notice_until:return self.notice
@@ -330,8 +358,10 @@ class Classic:
             result,reason=self.end_result
             return reason if result in reason else f"{reason} {result}"
         if self.failure:return "Engine error - see Settings / About"
+        if self.cursor == 0 and self.board.fen() == chess.STARTING_FEN:
+            return "The initial position."
         entry=self.openings[self.cursor]
-        return " ".join(entry[:2]) if entry else ("Starting position" if self.board.fen()==chess.STARTING_FEN else "Custom position")
+        return " ".join(entry[:2]) if entry else "Custom position"
 
     def banner(self):
         if self.mode=="EPD" and self.suite:
@@ -535,11 +565,18 @@ class Classic:
             self.job=None;self.freeze_clock();self.paused=True;self.flash(data)
         elif kind=="info":
             board=self.display_board()
+            # A PV or score update can announce a new depth before its first root move.
+            if data.get("depth",self.info.get("depth")) != self.info.get("depth") or "currmove" in data:
+                for key in ("currmove","currmovenumber","root_total"):
+                    self.info.pop(key,None)
             self.info.update(data);self.pv_board=board.copy(stack=False)
             self.depth=str(self.info.get("depth",""))
             pv=self.info.get("pv") or []
-            active=self.info.get("currmove") or (pv[0] if pv else None)
+            active=self.info.get("currmove")
             self.considering=move_label(board,active,self.prefs["san"]) if active in board.legal_moves else ""
+            ordinal,total = self.info.get("currmovenumber"),self.info.get("root_total")
+            if self.considering and isinstance(ordinal,int) and isinstance(total,int) and 1 <= ordinal <= total:
+                self.considering = f"{self.considering:<8}({ordinal:2d}/{total:2d})"
             score=self.info.get("score")
             if score:
                 v=score.white()
@@ -548,7 +585,7 @@ class Classic:
             for m in pv[:22]:
                 if m not in b.legal_moves:break
                 self.pv_words.append(move_label(b,m,self.prefs["san"]));b.push(m)
-            self.planning=self.pv_words[1] if len(self.pv_words)>1 else ""
+            self.planning=self.pv_words[0] if self.pv_words else ""
         elif kind=="best":
             job=self.job;self.job=None
             if job=="epd":
@@ -638,9 +675,12 @@ class Classic:
                         if book:self.scroll_book(-3 if label=="up" else 3,book)
                         else:self.change_scroll(3 if label=="up" else -3)
                     return
-            if 472<=x<635 and 176<=y<384 and self.can_enter():
+            left=self.screen.book_left[self.board.turn]
+            capacity=self.screen.book_rows(self)
+            if (left<=x<self.screen.book_right[self.board.turn]+8
+                    and self.screen.book_first_y<=y<self.screen.book_first_y+16*capacity and self.can_enter()):
                 moves=self.book_moves()
-                i=self.screen.book_offset(self.book_scroll,len(moves))+(y-176)//16
+                i=self.screen.book_offset(self.book_scroll,len(moves),capacity)+(y-self.screen.book_first_y)//16
                 if i<len(moves):self.enter(moves[i][0]);return
         sq=self.screen.square_at(x,y,self.flipped)
         if sq is None:return
@@ -694,12 +734,14 @@ class Classic:
         step=3*max(1,abs(event.delta)//120)*(1 if event.delta>0 else -1)
         detailed=self.prefs["detailed"]
         if 48<=y<(152 if detailed else 380):self.change_scroll(step)
-        elif detailed and 460<=x and 157<=y<385:
+        elif (detailed and self.screen.book_left[self.board.turn]<=x<self.screen.book_right[self.board.turn]+8
+              and 157<=y<self.screen.book_first_y+16*self.screen.book_rows(self)):
             self.scroll_book(-step,self.book_moves())
 
     def scroll_book(self,step,book):
-        current=self.screen.book_offset(self.book_scroll,len(book))
-        self.book_scroll=self.screen.book_offset(current+step,len(book));self.dirty()
+        capacity=self.screen.book_rows(self)
+        current=self.screen.book_offset(self.book_scroll,len(book),capacity)
+        self.book_scroll=self.screen.book_offset(current+step,len(book),capacity);self.dirty()
 
     def change_scroll(self,step):
         limit=max(0,len(self.score_rows())-self.screen.score_capacity(self.prefs["detailed"]))
@@ -899,7 +941,7 @@ class Classic:
         while self.cursor>cursor:self.board.pop();self.cursor-=1
         while self.cursor<cursor:self.board.push(self.moves[self.cursor]);self.cursor+=1
         self.clocks=self.clock_history[self.cursor].copy();self.elapsed=self.elapsed_history[self.cursor].copy()
-        self.clear_input();self.clear_info();self.scrollback=0;self.dirty()
+        self.clear_input();self.clear_info();self.scrollback=0;self.book_scroll=0;self.dirty()
 
     def confirm_replace(self):
         if not self.unsaved:return True
@@ -985,9 +1027,13 @@ class Classic:
         if was_unavailable and not self.library.unavailable and self.learning_due:self.finish_learning()
         return rows
 
-    def book_moves(self):
-        if not self.prefs["engine"]["OwnBook"] or self.mode in ("Analysis","EPD"):return []
-        return [(r.move,r.grade) for r in self.entries(self.board) if r.grade is not None]
+    def book_moves(self,board=None):
+        if not self.prefs["engine"]["OwnBook"] or self.mode in ("Analysis","EPD") or self.job=="hint":return []
+        if self.job=="play" and self.has_search_info():return []
+        return [(r.move,r.grade) for r in self.entries(self.board if board is None else board) if r.grade is not None]
+
+    def display_move(self,board,move):
+        return move_label(board,move,self.prefs["san"])
 
     def book_event(self,b,move,info):
         if (not info or not self.prefs["learning"] or not self.prefs["engine"]["OwnBook"] or self.library.unavailable
@@ -1140,7 +1186,7 @@ class Classic:
 
     def about(self):
         self.modal(lambda:messagebox.showinfo(TITLE,
-            "Classic Windows interface 1.0.1\n\nMChess Professional 8 by Marty Hirsch\nOpening book by Sandro Necchi\n"
+            "Classic Windows interface 1.0.2\n\nMChess Professional 8 by Marty Hirsch\nOpening book by Sandro Necchi\n"
             "Native UCI restoration by Steve Maughan\nMulticore Super by the Engine Arena project\n\n"
             "Original DOS piece artwork from the restoration’s reference screen.\nOpening names from Lichess (CC0).\n"
             "The 66 embedded table files cover original three and four piece endings. KPPK and KPKP are excluded.\n\n"
@@ -1396,6 +1442,7 @@ class Classic:
     def start_epd_search(self):
         suite=self.suite
         if not suite or self.job=="epd":return
+        self.clear_info()
         opts,_=self.settings();opts["OwnBook"]=False;self.token+=1;self.job="epd"
         self.flash(f"EPD {suite['index']+1} of {len(suite['positions'])}")
         board=self.display_board()

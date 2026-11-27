@@ -134,8 +134,7 @@ class UserBooks(CheckedProfileDatabase):
         self.path = Path(folder) / "opening-books.sqlite3"
         self.db = None
         self.unavailable = ""
-        self._cached_key = None
-        self._cached_rows = ()
+        self._cached_rows = {}
         self._retry_after = None
         self.try_open()
 
@@ -198,7 +197,7 @@ class UserBooks(CheckedProfileDatabase):
         busy=isinstance(exc,BookBusy) or code in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED) or getattr(exc,"winerror",None) in (32,33)
         self.unavailable="The personal opening book is busy. Classic will retry." if busy else str(exc)
         self._retry_after=time.monotonic()+2 if busy else None
-        self._cached_key=None
+        self._cached_rows.clear()
         self.close()
 
     def require_personal(self):
@@ -212,7 +211,7 @@ class UserBooks(CheckedProfileDatabase):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             yield
-        self._cached_key = None
+        self._cached_rows.clear()
 
     def books(self):
         self.require_personal()
@@ -255,8 +254,8 @@ class UserBooks(CheckedProfileDatabase):
         pos=key(board)
         version=self.db.execute("PRAGMA data_version").fetchone()[0]
         cache_key=(book,board.epd(en_passant="xfen"),learn,include_factory,version)
-        if cache_key==self._cached_key:
-            return self._cached_rows
+        if cache_key in self._cached_rows:
+            return self._cached_rows[cache_key]
         manual=dict(self.db.execute("SELECT move,grade FROM edits WHERE book=? AND pos=?", (book,pos)))
         learned=dict(self.db.execute("SELECT move,grade FROM lessons WHERE book=? AND pos=? AND active=1 ORDER BY id",(book,pos))) if learn else {}
         base={m.uci():g for m,g in factory}
@@ -266,9 +265,11 @@ class UserBooks(CheckedProfileDatabase):
             if m in board.legal_moves:
                 rows.append(Entry(m,base.get(uci),manual.get(uci),learned.get(uci),include_factory))
         rows.sort(key=lambda e:e.grade if e.grade is not None else -1,reverse=True)
-        self._cached_key=cache_key
-        self._cached_rows=tuple(rows)
-        return self._cached_rows
+        # The DOS panel shows the current and preceding positions together.
+        if len(self._cached_rows)>=2:
+            del self._cached_rows[next(iter(self._cached_rows))]
+        self._cached_rows[cache_key]=tuple(rows)
+        return self._cached_rows[cache_key]
 
     def history(self,book):
         self.require_personal()
