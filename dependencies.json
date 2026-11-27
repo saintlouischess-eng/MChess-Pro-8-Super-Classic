@@ -1,0 +1,146 @@
+[
+  {
+    "file": "third-party-sources/altgraph-0.17.5.tar.gz",
+    "sha256": "c87b395dd12fabde9c99573a9749d67da8d29ef9de0125c7f536699b4a9bc9e7",
+    "project": "altgraph",
+    "version": "0.17.5",
+    "upstream": "https://pypi.org/project/altgraph/0.17.5/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/altgraph-0.17.5-py2.py3-none-any.whl",
+    "sha256": "f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597",
+    "project": "altgraph",
+    "version": "0.17.5",
+    "upstream": "https://pypi.org/project/altgraph/0.17.5/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/chess-1.11.2.tar.gz",
+    "sha256": "a8b43e5678fdb3000695bdaa573117ad683761e5ca38e591c4826eba6d25bb39",
+    "project": "chess",
+    "version": "1.11.2",
+    "upstream": "https://pypi.org/project/chess/1.11.2/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/chess-1.11.2-py3-none-any.whl",
+    "sha256": "3b7542dcc12b1deb39962b499af15f4f330cb6d82fd1cd6cf462fa1899bb234b",
+    "project": "chess",
+    "version": "1.11.2",
+    "upstream": "https://pypi.org/project/chess/1.11.2/#files",
+    "role": "wheel built from the included source distribution"
+  },
+  {
+    "file": "third-party-sources/packaging-26.3.tar.gz",
+    "sha256": "94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79",
+    "project": "packaging",
+    "version": "26.3",
+    "upstream": "https://pypi.org/project/packaging/26.3/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/packaging-26.3-py3-none-any.whl",
+    "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
+    "project": "packaging",
+    "version": "26.3",
+    "upstream": "https://pypi.org/project/packaging/26.3/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/pefile-2024.8.26.tar.gz",
+    "sha256": "3ff6c5d8b43e8c37bb6e6dd5085658d658a7a0bdcd20b6a07b1fcfc1c4e9d632",
+    "project": "pefile",
+    "version": "2024.8.26",
+    "upstream": "https://pypi.org/project/pefile/2024.8.26/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/pefile-2024.8.26-py3-none-any.whl",
+    "sha256": "76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f",
+    "project": "pefile",
+    "version": "2024.8.26",
+    "upstream": "https://pypi.org/project/pefile/2024.8.26/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/pillow-12.0.0.tar.gz",
+    "sha256": "87d4f8125c9988bfbed67af47dd7a953e2fc7b0cc1e7800ec6d2080d490bb353",
+    "project": "pillow",
+    "version": "12.0.0",
+    "upstream": "https://pypi.org/project/pillow/12.0.0/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/pillow-12.0.0-cp312-cp312-win_amd64.whl",
+    "sha256": "9fe611163f6303d1619bbcb653540a4d60f9e55e622d60a3108be0d5b441017a",
+    "project": "pillow",
+    "version": "12.0.0",
+    "upstream": "https://pypi.org/project/pillow/12.0.0/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/pyinstaller-6.19.0.tar.gz",
+    "sha256": "ec73aeb8bd9b7f2f1240d328a4542e90b3c6e6fbc106014778431c616592a865",
+    "project": "pyinstaller",
+    "version": "6.19.0",
+    "upstream": "https://pypi.org/project/pyinstaller/6.19.0/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/pyinstaller-6.19.0-py3-none-win_amd64.whl",
+    "sha256": "b5bb6536c6560330d364d91522250f254b107cf69129d9cbcd0e6727c570be33",
+    "project": "pyinstaller",
+    "version": "6.19.0",
+    "upstream": "https://pypi.org/project/pyinstaller/6.19.0/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/pyinstaller_hooks_contrib-2026.7.tar.gz",
+    "sha256": "5fbcaacb22c4f4aac869a127dce283f67a4b4cfcc37d496f2446603e6d68aefa",
+    "project": "pyinstaller-hooks-contrib",
+    "version": "2026.7",
+    "upstream": "https://pypi.org/project/pyinstaller-hooks-contrib/2026.7/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/pyinstaller_hooks_contrib-2026.7-py3-none-any.whl",
+    "sha256": "24257a04c7a5a7a034cf28e39dcee20fbeeb9f043076729480f2e1b69904408a",
+    "project": "pyinstaller-hooks-contrib",
+    "version": "2026.7",
+    "upstream": "https://pypi.org/project/pyinstaller-hooks-contrib/2026.7/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/pywin32-ctypes-0.2.3.tar.gz",
+    "sha256": "d162dc04946d704503b2edc4d55f3dba5c1d539ead017afa00142c38b9885755",
+    "project": "pywin32-ctypes",
+    "version": "0.2.3",
+    "upstream": "https://pypi.org/project/pywin32-ctypes/0.2.3/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/pywin32_ctypes-0.2.3-py3-none-any.whl",
+    "sha256": "8a1513379d709975552d202d942d9837758905c8d01eb82b8bcc30918929e7b8",
+    "project": "pywin32-ctypes",
+    "version": "0.2.3",
+    "upstream": "https://pypi.org/project/pywin32-ctypes/0.2.3/#files",
+    "role": "upstream wheel"
+  },
+  {
+    "file": "third-party-sources/setuptools-84.0.0.tar.gz",
+    "sha256": "f4695c21257f0d9b537ec2692c941d02ee143b7cc1276941349a546573b2ef73",
+    "project": "setuptools",
+    "version": "84.0.0",
+    "upstream": "https://pypi.org/project/setuptools/84.0.0/#files",
+    "role": "upstream source distribution"
+  },
+  {
+    "file": "wheelhouse/setuptools-84.0.0-py3-none-any.whl",
+    "sha256": "51a52592b3b99e102b609654876bd65f19f999935166d1352678931132b0c670",
+    "project": "setuptools",
+    "version": "84.0.0",
+    "upstream": "https://pypi.org/project/setuptools/84.0.0/#files",
+    "role": "upstream wheel"
+  }
+]

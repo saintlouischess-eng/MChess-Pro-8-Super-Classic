@@ -1,0 +1,32 @@
+{
+  "super": {
+    "tag": "super-v1.0",
+    "commit": "cecf94b3080caeb0a53d7537f19de2578511b7de",
+    "archive": "https://codeload.github.com/saintlouischess-eng/MChess-Pro-8-Super/zip/cecf94b3080caeb0a53d7537f19de2578511b7de",
+    "source_manifest_sha256": "6469e4a13a125bf57a9f9e2893e7d6cd35974a7cb372b15609d520f6dd2f71d7",
+    "license_sha256": "c99b42c79af48287f6f51da296a6c61f5e3da3b904f4e9b59b2a4aa7878a26b8",
+    "release_data_script_sha256": "028d8dcec4fc94d5e0b4028751cb0ada5e79d825db35cf624ca79b02dfb6eb89"
+  },
+  "upstream_v1": {
+    "release": "https://github.com/stevemaughan/MChess-Pro-8.0-UCI-Compatible/releases/tag/v1.0",
+    "filename": "mchess-windows-x64.exe",
+    "sha256": "e144e4b074c664497e89dc7d93eca7f3f6a3aa1bc9a6f9920a5c34f30486b7e2",
+    "reference_manifest_sha256": "5ebd7d01e09264360ac41a7526beedabae20283b966b5207408bbb85505e2f34"
+  },
+  "zig": {
+    "version": "0.17.1",
+    "index": "https://ziglang.org/download/index.json",
+    "archive": "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip",
+    "archive_sha256": "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"
+  },
+  "components": {
+    "MChess-Pro-8-Super-Classic-Win64.exe": "d180eb52d3e4cef63341a2ec7c5f83d718246653bf01ce26d142a2e6825f0e6d",
+    "book_display.dll": "37663d8eaed8262ae08de2bff14f6ec52af9ff724eb4754ad4ce167b5f255531"
+  },
+  "engine_linker_metadata": {
+    "file_size": 24854016,
+    "timestamp_offsets": [128, 24783876, 24783904],
+    "pdb_identifier_offset": 24783932,
+    "normalized_sha256": "b7a590e43c0cae7662f21f73e563db2fce2116ce7a69afefe5d512d49d82c276"
+  }
+}

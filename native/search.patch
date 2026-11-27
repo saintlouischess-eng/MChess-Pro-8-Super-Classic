@@ -1,0 +1,289 @@
+--- a/src/uci.zig
++++ b/src/uci.zig
+@@ -22,7 +22,7 @@
+ const Options = uci_engine.Options;
+ const UciMove = fen.UciMove;
+ 
+-pub const engine_name = "MChess Pro 8 Super";
++pub const engine_name = "MChess Pro 8 Super Classic";
+ pub const engine_author = "Marty Hirsch; native port by Steve Maughan; SMP adaptation by Engine Arena";
+ 
+ /// Most moves after `go searchmoves`.
+@@ -69,6 +69,7 @@
+     const d: Options = .{};
+     out.print("option name Hash type spin default {d} min 1 max {d}", .{ d.hash_mb, max_hash_mb });
+     out.line("option name Threads type spin default 1 min 1 max 32");
++    out.line("option name Classic Memory type string default empty");
+     out.print("option name OwnBook type check default {}", .{d.own_book});
+     out.print("option name Book type combo default {s} var Tournament var Standard var Variety", .{d.book.name()});
+     out.print("option name Use Tablebases type check default {}", .{d.use_tablebases});
+@@ -131,7 +132,7 @@
+             return;
+         };
+         switch (cmd) {
+-            .setoption => |o| s.setOption(o),
++            .setoption => |o| s.setOption(o, io),
+             .ucinewgame => s.newGame(),
+             .position => |p| s.position(p),
+             .go => |g| s.go(g, sig, io),
+@@ -234,7 +235,16 @@
+-    fn setOption(s: *Session, o: uci_parse.SetOption) void {
++    fn setOption(s: *Session, o: uci_parse.SetOption, io: std.Io) void {
+         const previous = s.options;
+         const v = o.value orelse "";
+         const eq = std.ascii.eqlIgnoreCase;
++        if (eq(o.name, "Classic Memory")) {
++            const memory = @import("classic_memory.zig");
++            switch (memory.command(v, io)) {
++                .invalid => s.badValue(o),
++                .loaded => s.out.print("info string classic_memory_loaded entries {d}", .{memory.count()}),
++                .ok => {},
++            }
++            return;
++        }
+         if (eq(o.name, "Hash")) {
+             s.options.hash_mb = @intCast(spin(v, 1, max_hash_mb) orelse return s.badValue(o));
+         } else if (eq(o.name, "Threads")) {
+--- a/src/engine.zig
++++ b/src/engine.zig
+@@ -751,7 +751,15 @@
+             rep.begin();
+             s.observer = rep.observer();
+             e.point("before the search");
++            s.classic = .{ .active = @import("classic_memory.zig").count() != 0 };
++            if (s.classic.active)
++                s.classic.clock[1] = @import("classic_memory.zig").rootClock(&e.start, e.moves[0..e.move_count]);
+             const o = s.search(.own);
++            const memory = s.classic.stats;
++            out.print("info string classic_memory entries {d} root_hits {d} root_reorders {d} interior_hits {d} interior_reorders {d} verifications {d}", .{
++                @import("classic_memory.zig").count(), memory.root_hits, memory.root_reorders,
++                memory.interior_hits, memory.interior_reorders, memory.verifications,
++            });
+             out.print("info string completed_root_depth {d}", .{rep.completed});
+             if (s.configured_threads > 1) out.print("info string adopted_full_iterations {d}", .{s.adopted_iterations});
+             if (s.shared_owner) |t| out.print("info string SMP workers {d}/{d} helper_nodes {d} hash_bytes {d} high_slot {d} leader_peer_hits {d}", .{
+--- a/src/engine_root.zig
++++ b/src/engine_root.zig
+@@ -368,6 +368,7 @@
+         /// them.
+         eval_in: evaltables.Inputs = .{},
+         node: NodeEnv,
++        classic: @import("classic_memory.zig").Search = .{},
+         /// The search's events (makes, node entries, root_move_search entries) when
+         /// `trace` is set (the tests); test builds also keep a move-sequence digest. The search below
+         /// the root counts and hashes each make and node entry as it happens (`StopCtx`
+@@ -827,6 +828,7 @@
+ 
+         fn makeDomain(s: *Self, slotp: u16, capp: u16, ply: u16, side: u16, ptr: u16) void {
+             const mv = s.domainMoveAt(ptr);
++            s.classic.made(&s.node.dom.p, mv, ply);
+             s.countMake(@truncate(ply), mv.from, mv.to, mv.flag);
+             var u: pos.Undo = .{ .captured = s.dgByte(capp), .captured_slot = s.dgByte(slotp) };
+             s.node.guardRoot(&.{.p});
+@@ -954,12 +956,14 @@
+                 w.s.node.sortList(ply, count);
+             }
+             pub fn makeNull(w: *StopCtx, ply: i16) void {
++                if (w.s.classic.active) w.s.classic.clock[@intCast(ply)] = null;
+                 w.s.node.makeNull(ply);
+             }
+             /// NodeEnv.applyMove, the make counted and hashed into the root's line
+             /// (`countMake`) as it happens, before the move is made, where the node's own
+             /// count is.
+             pub fn applyMove(w: *StopCtx, side: sn.Side, ply: i16, m: pos.Move, undo: *pos.Undo) void {
++                w.s.classic.made(&w.s.node.dom.p, m, @intCast(ply));
+                 w.s.countMake(@truncate(@as(u16, @bitCast(ply))), m.from, m.to, m.flag);
+                 w.s.node.applyMove(side, ply, m, undo);
+             }
+@@ -1001,6 +1005,21 @@
+             }
+             pub fn tablebase(w: *StopCtx, side_arg: u16, ply: i16) bool {
+                 return w.s.node.tablebase(side_arg, ply);
++            }
++
++            pub fn learned(w: *StopCtx, side: sn.Side, ply: usize) ?*const @import("classic_memory.zig").Entry {
++                if (!w.s.stop_armed or w.s.node_state.stop != 0) return null;
++                const s = &w.s.classic;
++                const d = w.s.node.dom;
++                const stm: pos.Side = @fromBackingInt(side);
++                const e = s.find(&d.p, stm, ply) orelse return null;
++                if (!@import("classic_memory.zig").validReply(e, d, stm, ply)) return null;
++                s.stats.interior_hits += 1;
++                return e;
++            }
++            pub fn verificationNode(w: *StopCtx, side: sn.Side, ply: i16, alpha: i16, beta: i16) void {
++                w.s.countNode(side, ply, alpha, beta);
++                w.tick();
+             }
+         };
+ 
+@@ -1777,6 +1796,23 @@
+                 st.legal_count.* = @intCast(count);
+             }
+             s.stop_armed = true;
++            if (s.leader == null and s.classic.active and s.repetitionDomain() == 0) {
++                const mem = @import("classic_memory.zig");
++                const side: pos.Side = @fromBackingInt(@as(u1, @truncate(st.computer_side.*)));
++                const p = &s.node.dom.p;
++                if (s.classic.find(p, side, 1)) |entry| {
++                    const n: usize = @intCast(st.legal_count.*);
++                    const moves: []pos.Move = @as([*]pos.Move, @ptrCast(st.root_moves))[0..n];
++                    if (mem.moveIndex(entry, moves, p, side, 1)) |idx| {
++                        s.classic.stats.root_hits += 1;
++                        if (idx != 0) {
++                            std.mem.rotate(pos.Move, moves[0..idx+1], idx);
++                            std.mem.rotate(i16, st.root_scores[0..idx+1], idx);
++                            s.classic.stats.root_reorders += 1;
++                        }
++                    }
++                }
++            }
+             s.stop_fired = false;
+             s.loop_entries = 0;
+             rs.iterationLoop(st, &e, main_bp);
+@@ -1866,6 +1902,8 @@
+                 const h = s.peers[i].?;
+                 h.restoreState(cp);
+                 h.beginSearch();
++                h.classic = s.classic;
++                h.classic.stats = .{};
+                 h.helper_id = @intCast(i + 1);
+                 h.node.worker_id = h.helper_id;
+                 h.leader = s;
+@@ -1886,6 +1924,7 @@
+                 job.join();
+                 const h = s.peers[i].?;
+                 h.team = null;
++                s.classic.stats.add(h.classic.stats);
+                 s.helpers_with_nodes += @intFromBool(h.nodes != 0);
+                 s.peers_nodes += h.nodes;
+                 s.node.high_slot = @max(s.node.high_slot, h.node.high_slot);
+@@ -1915,7 +1954,16 @@
+             for (s.peers[0 .. s.configured_threads - 1]) |peer| if (peer) |h| h.published_nodes.store(0, .monotonic);
+             const exits0 = if (builtin.is_test) s.node.codec.exits else 0;
+             const x = s.prepareIn(entry);
+-            if (x == .iteration_loop and s.failure == null) s.iterateTeam();
++            if (x == .iteration_loop and s.failure == null) {
++                if (s.classic.active) {
++                    const p = &s.node.dom.p;
++                    s.classic.key_delta = p.hash_key ^ p.hashFromScratch().main;
++                    // The original's repetition rules depend on its game record.
++                    // On a repeated root play the ordinary search throughout.
++                    if (s.repetitionDomain() != 0) s.classic.active = false;
++                }
++                s.iterateTeam();
++            }
+             // Stage B step 8, stage 5: no callee of main or of the loop stores the members
+             // to the tests' image (counted in test builds; a hook's own stores count).
+             if (builtin.is_test) s.search_exits = s.node.codec.exits - exits0;
+--- a/src/searchnode.zig
++++ b/src/searchnode.zig
+@@ -477,6 +477,7 @@
+         partial: i16 = 0, // [bp-6]
+         clock: if (ply2) Ply2Clock else void = if (ply2) .{} else {},
+ 
++        learned_entry: ?*const @import("classic_memory.zig").Entry = null,
+         const BestQuiet = union(enum) { none, hash_move, list: u16 };
+         const Label = enum { probe, l3D47, l3F1C, l3F22, hashmove, l4246, l4318, l4593, l464F, l45A3, l4662, l48D5, l4BC4, l4BCA, l4C1C, l40D6, l40E0, l4E64, l4F8E, ret0_ptr };
+         const Next = union(enum) { go: Label, ret: i16 };
+@@ -544,6 +545,45 @@
+         }
+ 
+         inline fn run(n: *Self) i16 {
++            if (@hasDecl(Ctx, "learned")) {
++                if (n.ctx.s.classic.active) {
++                    n.learned_entry = n.ctx.learned(n.side, n.pu());
++                    if (n.learned_entry) |e| return n.learnedSearch(e);
++                }
++            }
++            return n.ordinarySearch();
++        }
++
++        fn learnedSearch(n: *Self, e: *const @import("classic_memory.zig").Entry) i16 {
++            const s = &n.ctx.s.classic;
++            const st = n.st;
++            const horizon = n.H();
++            // Limit verification to a shallow full-width node with a deeper recorded
++            // result. Draws, mate scores, stopped searches and null paths are excluded.
++            const remaining = @max(1, horizon - n.ply + 1);
++            if (s.checking or s.stats.verifications >= 32 or n.ply > 8 or
++                remaining > 3 or remaining >= e.depth or st.p.men <= 4 or
++                horizon + 1 >= st.ply_ceiling or n.ply > st.tv.ply_limit1)
++                return n.ordinarySearch();
++            var retry = n.*;
++            const legal_before = n.legal.*;
++            const score = n.ordinarySearch();
++            if (st.stop != 0 or s.stats.verifications >= 32 or
++                !@import("classic_memory.zig").disagrees(e, score, retry.alpha, retry.beta))
++                return score;
++            // Re-use only a NEW native search, with the original window, one
++            // extra ply, normal clocks, and no nested verification extensions.
++            s.checking = true;
++            defer s.checking = false;
++            s.stats.verifications += 1;
++            retry.legal.* = legal_before;
++            retry.ext(1);
++            defer retry.ext(-1);
++            retry.ctx.verificationNode(retry.side, retry.ply, retry.alpha, retry.beta);
++            return retry.ordinarySearch();
++        }
++
++        inline fn ordinarySearch(n: *Self) i16 {
+             var next: Next = n.entry();
+             while (true) {
+                 switch (next) {
+@@ -1461,6 +1501,18 @@
+         fn moveLoop(self: *Self) Next {
+             const st = self.st;
+             const p = self.pu();
++            if (@hasDecl(Ctx, "learned")) {
++                if (self.learned_entry) |e| {
++                    const side: pos.Side = @fromBackingInt(self.side);
++                    const moves = st.move_list[p][0..@as(usize, @intCast(self.count))];
++                    if (@import("classic_memory.zig").moveIndex(e, moves, st.p, side, p)) |idx| {
++                        if (idx != 0 and word(moves[idx]) != self.hash_move) {
++                            std.mem.rotate(Move, moves[0..idx+1], idx);
++                            self.ctx.s.classic.stats.interior_reorders += 1;
++                        }
++                    }
++                }
++            }
+             self.idx = 0;
+             while (self.idx < self.count) : (self.idx += 1) {
+                 const i: u16 = @intCast(self.idx);
+--- a/src/uci_report.zig
++++ b/src/uci_report.zig
+@@ -478,6 +478,22 @@
+                 r.completed = st.depth.*;
+                 r.completed_score = res;
+                 r.pvLine(st, st.depth.*, res, .exact);
++                if (r.enabled and st.depth.* >= 4 and !isMate(res)) {
++                    const m = st.best_move.*;
++                    const word: u16 = @truncate(moveKey(m[0], m[1]));
++                    if (r.pv_check) |check| {
++                        if (check.legalPrefix(R.class_c_fixes, &.{word}, m[2]) == 1) {
++                            const promo = (r.board[m[0]] == 1 or r.board[m[0]] == 8)
++                                and (m[1] >= 91 or m[1] <= 28);
++                            var buf: [5]u8 = undefined;
++                            const move: fen.UciMove = .{ .from = m[0], .to = m[1],
++                                .promotion = if (promo) m[2] else 0 };
++                            r.out.print("info string classic_completed depth {d} cp {d} raw {d} move {s} nodes {d}", .{
++                                st.depth.*, @divTrunc(res, 2), res, fen.formatMove(move, &buf), r.root.reportNodes(),
++                            });
++                        }
++                    }
++                }
+             }
+             // The iteration is over (Juggernaut's ShouldExit(depth, ...)).
+             const it: timecontrol.Iteration = .{
+--- a/src/fen.zig
++++ b/src/fen.zig
+@@ -391,7 +391,7 @@
+ }
+ 
+ /// Whether a man of the given colour attacks `sq` on board `b`.
+-fn attackedBy(b: *const [120]u8, sq: u8, white: bool) bool {
++pub fn attackedBy(b: *const [120]u8, sq: u8, white: bool) bool {
+     // A White pawn attacks from sq - 9 and sq - 11, a Black one from sq + 9 and sq + 11.
+     const pawn_steps: [2]i8 = if (white) .{ -9, -11 } else .{ 9, 11 };
+     for (pawn_steps) |s| if (b[stepFrom(sq, s)] == man(white, 1)) return true;
