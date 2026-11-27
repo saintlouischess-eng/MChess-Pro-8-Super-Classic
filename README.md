@@ -1,4 +1,4 @@
-# MChess Pro 8 Super Classic 1.0 for Windows
+# MChess Pro 8 Super Classic 1.0 for Windows 10 and 11 (x64)
 
 Classic brings the 640×480 MChess DOS playing screen to Windows x64, with the Super engine, its original opening book, and persistent learning. The familiar pieces, board colors, menu lettering, opening display, clocks, startup screen and move sounds are part of the playing interface.
 

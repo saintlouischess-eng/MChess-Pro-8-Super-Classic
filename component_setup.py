@@ -249,6 +249,10 @@ def ensure_components(root, *, force=False):
     win.protocol("WM_DELETE_WINDOW", close)
     win.grab_set()
     root.wait_window(win)
+    # Tcl variables must be finalized on the Tk thread; a later import worker
+    # could otherwise collect a callback cycle left by a closed setup window.
+    values.clear()
+    choice = description = status = None
     return installed or components_ready()
 
 

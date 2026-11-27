@@ -1,4 +1,4 @@
-# Build the Windows starter
+# Build the Windows 10/11 x64 application
 
 Install an x64 CPython 3.12 distribution on Windows 10 or 11 with Tcl/Tk, the standard library and venv/ensurepip. The release kits include all nine pinned Python packages. From the source directory, run
 

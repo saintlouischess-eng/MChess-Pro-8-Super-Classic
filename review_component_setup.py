@@ -9,6 +9,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from component_setup import commit_install, ensure_components, install_components
+from provision_graphics import title_from_capture
 from runtime_components import MANIFEST, components_ready, install_lock, previous_directory
 
 
@@ -66,6 +67,11 @@ class SetupTests(unittest.TestCase):
             title = copied / "graphics/title.png"
             with Image.open(title) as source:
                 changed = source.copy()
+            reduced = root / "dos-title.png"
+            changed.resize((367, 271), Image.Resampling.LANCZOS).save(reduced)
+            recovered, description = title_from_capture(reduced, copied / "graphics/glyphs.json")
+            self.assertIn("emblems", description)
+            self.assertEqual(recovered.tobytes(), changed.tobytes())
             changed.putpixel((0, 0), (123, 45, 67))
             changed.save(title)
             self.assertFalse(components_ready(copied))
