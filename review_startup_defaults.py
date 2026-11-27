@@ -95,9 +95,9 @@ class StartupDefaultsTests(unittest.TestCase):
             finally:
                 app.close()
 
+        freezer = SimpleNamespace(frozen=True, _MEIPASS=str(pack.parents[1]))
         with (patch.dict(os.environ, {"LOCALAPPDATA": str(user_data), "MCHESS_CLASSIC_COMPONENTS": str(override)}),
-              patch.object(sys, "frozen", True, create=True),
-              patch.object(sys, "_MEIPASS", str(pack.parents[1]), create=True),
+              patch("runtime_components.sys", freezer),
               patch.object(sys, "argv", ["Classic.exe"]), patch("classic.tk.Tk", return_value=root),
               patch("classic.tk.Canvas"), patch("classic.Classic", side_effect=start) as launch,
               patch("component_setup.ensure_components") as wizard, patch("classic.messagebox.showerror") as error):
@@ -112,8 +112,8 @@ class StartupDefaultsTests(unittest.TestCase):
 
     def test_damaged_standalone_reports_error_without_falling_back_to_setup(self):
         root = Mock()
-        with (patch.object(sys, "frozen", True, create=True),
-              patch.object(sys, "_MEIPASS", str(self.local_app_data), create=True),
+        freezer = SimpleNamespace(frozen=True, _MEIPASS=str(self.local_app_data))
+        with (patch("runtime_components.sys", freezer),
               patch.object(sys, "argv", ["Classic.exe"]), patch("classic.tk.Tk", return_value=root),
               patch("classic.Classic") as launch, patch("component_setup.ensure_components") as wizard,
               patch("classic.messagebox.showerror") as error):

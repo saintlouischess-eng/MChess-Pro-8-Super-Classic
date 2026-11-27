@@ -64,12 +64,11 @@ def check_destination(directory):
 
 
 def verify_payload(directory):
+    for name in PAYLOAD:
+        if not (directory / name).is_file():
+            raise ValueError(f"Component pack is missing {name}.")
+    from native_integrity import LOCK, verify_component
     from provision_graphics import verify_visuals
-    from release_build_native import LOCK, verify_component
-
-    if any(not (directory / name).is_file() for name in PAYLOAD):
-        missing = next(name for name in PAYLOAD if not (directory / name).is_file())
-        raise ValueError(f"Component pack is missing {missing}.")
     hashes = {name: verify_component(directory / name) for name in (COMPONENT_ENGINE, COMPONENT_BOOK)}
     hashes[LICENSE] = sha256(directory / LICENSE)
     if hashes[LICENSE] != LOCK["super"]["license_sha256"]:
